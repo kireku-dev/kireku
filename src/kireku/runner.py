@@ -1,4 +1,4 @@
-"""The real CommandRunner: subprocess, with output captured."""
+"""The real CommandRunner: subprocess, with output captured or passed through."""
 
 import subprocess
 from collections.abc import Sequence
@@ -9,8 +9,18 @@ COMMAND_NOT_FOUND = 127
 
 
 class SubprocessRunner:
+    """With capture=False the command shares this terminal (stdin, stdout and stderr), for
+    long commands such as test runs whose output a person watches; the result then carries
+    only the return code."""
+
+    def __init__(self, *, capture: bool = True) -> None:
+        self._capture = capture
+
     def run(self, argv: Sequence[str], *, input: bytes | None = None) -> CommandResult:
         try:
+            if not self._capture:
+                completed = subprocess.run(list(argv), input=input, check=False)
+                return CommandResult(completed.returncode, b"", b"")
             completed = subprocess.run(
                 list(argv),
                 input=input,

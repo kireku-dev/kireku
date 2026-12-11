@@ -1,4 +1,4 @@
-"""The ports the services depend on. Adapters live in gcloud.py and runner.py."""
+"""The ports the services depend on. Adapters live in gcloud.py, git.py and runner.py."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -42,4 +42,23 @@ class SecretStore(Protocol):
 
     def add_version(self, project: str, secret: str, data: bytes) -> bool:
         """Adds data as the secret's latest version; False when refused."""
+        ...
+
+
+class ChangeSource(Protocol):
+    """The files a project changed since a base commit, as version control reports them."""
+
+    def merge_base(self, ref: str) -> str | None:
+        """The commit where HEAD and ref diverged, or None when it cannot be found."""
+        ...
+
+    def commit(self, ref: str) -> str | None:
+        """The commit ref names, or None when the repository does not have it."""
+        ...
+
+    def changed_files(self, base: str) -> list[str] | None:
+        """Every file changed since base, committed or not, including untracked files.
+
+        Paths are relative to the project root. None when the changes cannot be listed.
+        """
         ...

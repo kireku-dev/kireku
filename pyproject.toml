@@ -1,7 +1,7 @@
 [project]
 name = "kireku"
-version = "0.1.0"
-description = "Kireku developer CLI: share a project's .env files through Secret Manager"
+version = "0.2.0"
+description = "Kireku developer CLI: shared .env files, change detection and affected tests"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []

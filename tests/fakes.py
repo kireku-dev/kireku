@@ -70,3 +70,26 @@ class InMemorySecretStore:
         self.secrets[key] = data
         self.writes.append(("add_version", project, secret))
         return True
+
+
+@dataclass
+class FakeChangeSource:
+    """A repository whose merge bases, known commits and changed files are given up front.
+
+    changed_files answers files for any known base; None for files means git failed.
+    """
+
+    files: list[str] | None = field(default_factory=list)
+    merge_bases: dict[str, str] = field(default_factory=dict)
+    commits: dict[str, str] = field(default_factory=dict)
+    compared: list[str] = field(default_factory=list)
+
+    def merge_base(self, ref: str) -> str | None:
+        return self.merge_bases.get(ref)
+
+    def commit(self, ref: str) -> str | None:
+        return self.commits.get(ref)
+
+    def changed_files(self, base: str) -> list[str] | None:
+        self.compared.append(base)
+        return None if self.files is None else list(self.files)

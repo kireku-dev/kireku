@@ -10,14 +10,16 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
 
-from kireku.config import find_root
+from kireku.changes import ChangesService
+from kireku.config import CONFIG_NAME, find_root, load_changes, load_suites
 from kireku.doctor import DoctorService
 from kireku.env import Ask, EnvService
 from kireku.errors import KirekuError
 from kireku.gcloud import GcloudSecretStore
-from kireku.git import origin_repo_name
+from kireku.git import GitChangeSource, origin_repo_name
 from kireku.ports import CommandRunner
 from kireku.runner import SubprocessRunner
+from kireku.suites import SuiteService
 
 # Where a repo without "gcp_project" keeps its secrets; KIREKU_ENVS_PROJECT overrides it.
 DEFAULT_ENVS_PROJECT = "kireku-envs"
@@ -28,8 +30,13 @@ commands:
   kireku env push [--force] [file...]   Upload this project's .env files to Secret Manager
                                         (needs write access)
   kireku doctor                         Check that this machine is set up for kireku
+  kireku changes [--base REF] [--format text|json|github] [--config PATH]
+                                        Show which areas changed since the base commit
+  kireku test <suite> [--base REF] [--all] [--dry-run] [--config PATH]
+                                        Run only the tests of the domains a change affects
 
-kireku reads .kireku.json from the current folder or the nearest parent folder.
+kireku reads .kireku.json from the current folder or the nearest parent folder; with
+--config, it reads that file and paths are relative to the current folder.
 Access to each secret is decided by GCP IAM on your own gcloud login; kireku holds no
 credentials.
 """
@@ -41,6 +48,7 @@ def main() -> None:
             sys.argv[1:],
             cwd=Path.cwd(),
             runner=SubprocessRunner(),
+            shell=SubprocessRunner(capture=False),
             out=sys.stdout,
             err=sys.stderr,
             stdin=sys.stdin,
@@ -54,11 +62,13 @@ def run(
     *,
     cwd: Path,
     runner: CommandRunner,
+    shell: CommandRunner,
     out: TextIO,
     err: TextIO,
     stdin: TextIO,
     environ: Mapping[str, str],
 ) -> int:
+    """runner captures what it runs (git, gcloud); shell shares the terminal (test runs)."""
     parser, env_parser = _parsers()
     with redirect_stdout(out), redirect_stderr(err):
         try:
@@ -74,6 +84,27 @@ def run(
 
     store = GcloudSecretStore(runner, executable=_find_gcloud(environ))
     try:
+        if args.command in ("changes", "test"):
+            root, config = _ci_config(args.config, cwd)
+            source = GitChangeSource(runner, root)
+            if args.command == "changes":
+                github_output = environ.get("GITHUB_OUTPUT")
+                return ChangesService(
+                    source=source,
+                    config=load_changes(config),
+                    out=out,
+                    err=err,
+                    github_output=Path(github_output) if github_output else None,
+                ).run(base=args.base, output_format=args.format)
+            return SuiteService(
+                source=source,
+                changes=load_changes(config),
+                suites=load_suites(config),
+                root=root,
+                runner=shell,
+                out=out,
+                err=err,
+            ).run(args.suite, base=args.base, everything=args.all, dry_run=args.dry_run)
         if args.command == "doctor":
             return DoctorService(store=store, out=out).run()
         root = find_root(cwd)
@@ -97,7 +128,10 @@ def run(
 def _parsers() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     parser = argparse.ArgumentParser(
         prog="kireku",
-        description="Share a project's .env files through Google Secret Manager.",
+        description=(
+            "Share a project's .env files through Google Secret Manager, and find what a"
+            " change affects to run only that in CI and tests."
+        ),
         epilog=COMMANDS,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -122,7 +156,49 @@ def _parsers() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
 
     doctor_description = "Check that this machine is set up for kireku."
     commands.add_parser("doctor", help=doctor_description, description=doctor_description)
+
+    changes_description = "Show which areas of .kireku.json changed since the base commit."
+    changes = commands.add_parser(
+        "changes", help=changes_description, description=changes_description
+    )
+    _change_options(changes)
+    changes.add_argument(
+        "--format",
+        choices=("text", "json", "github"),
+        default="text",
+        help="github also appends area=true|false lines to $GITHUB_OUTPUT (default: text)",
+    )
+
+    test_description = "Run only the tests of the domains a change affects."
+    test = commands.add_parser("test", help=test_description, description=test_description)
+    test.add_argument("suite", help='a suite of the "test" section of .kireku.json')
+    _change_options(test)
+    test.add_argument(
+        "--all", action="store_true", help="run every test of the suite (its run_all command)"
+    )
+    test.add_argument("--dry-run", action="store_true", help="print the command without running it")
     return parser, env_parser
+
+
+def _change_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--base",
+        metavar="REF",
+        help="compare with this commit (default: the merge base with origin/<changes.base>)",
+    )
+    command.add_argument(
+        "--config",
+        metavar="PATH",
+        help=f"read this file instead of {CONFIG_NAME}; paths are relative to the current folder",
+    )
+
+
+def _ci_config(config: str | None, cwd: Path) -> tuple[Path, Path]:
+    """The project root and the config file to read."""
+    if config is not None:
+        return cwd.resolve(), cwd / config
+    root = find_root(cwd)
+    return root, root / CONFIG_NAME
 
 
 def _find_gcloud(environ: Mapping[str, str]) -> str:
