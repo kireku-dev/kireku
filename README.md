@@ -20,7 +20,7 @@ dominios afectados. Ver [Detección de cambios y pruebas afectadas](#detección-
 ## Requisitos
 
 - Python 3.12 o superior (lo instala `uv` si hace falta).
-- [uv](https://docs.astral.sh/uv/).
+- [uv](https://docs.astral.sh/uv/) o [pipx](https://pipx.pypa.io/), para instalarla (ver [Instalación](#instalación)).
 - La [CLI de Google Cloud](https://cloud.google.com/sdk/docs/install) (`gcloud`), con una sesión
   personal iniciada (`gcloud auth login`) y acceso a Secret Manager en el proyecto de GCP que
   corresponda: lectura de los secretos para `env pull` y escritura para `env push`. Si `gcloud`
@@ -30,24 +30,84 @@ dominios afectados. Ver [Detección de cambios y pruebas afectadas](#detección-
 
 ## Instalación
 
-Desde el repositorio, fijando una etiqueta de versión:
+kireku es una herramienta interna, pero el repositorio es público y no contiene secretos: no
+guarda credenciales ni valores de los `.env`. Instalarla no da acceso a nada; el acceso a cada
+secreto lo decide IAM de Google Cloud con tu propia cuenta.
+
+### 1. Instalar uv
+
+kireku se instala con [uv](https://docs.astral.sh/uv/), que también se encarga de Python.
+
+| Sistema | Comando |
+|---|---|
+| Arch Linux | `sudo pacman -S uv` |
+| macOS (Homebrew) | `brew install uv` |
+| Linux o macOS (instalador oficial) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Windows | `winget install --id=astral-sh.uv -e` (para `kireku test` se recomienda WSL, porque corre los comandos con `sh`) |
+
+### 2. Instalar kireku
+
+Siempre con una etiqueta de versión fija:
 
 ```sh
 uv tool install git+https://github.com/kireku-dev/kireku@v0.2.0
+uv tool update-shell   # una sola vez: agrega ~/.local/bin al PATH; abre otra terminal después
 ```
 
-O desde un clon local:
+### 3. Comprobar
 
 ```sh
-uv tool install .
+kireku --version   # kireku 0.2.0
+kireku doctor      # revisa que gcloud esté instalado y con una sesión iniciada
 ```
 
-Para actualizar, vuelve a ejecutar el mismo comando con `--force`. Para comprobar que la máquina
-está lista:
+`kireku doctor` solo hace falta para `env pull` y `env push`. Si marca `FAIL`, sigue el mensaje:
+instala la [CLI de Google Cloud](https://cloud.google.com/sdk/docs/install) y ejecuta
+`gcloud auth login` con tu cuenta personal. Para leer o subir los `.env` de un proyecto, pide
+acceso a Secret Manager en su proyecto de GCP a quien lo administra.
+
+### Actualizar y desinstalar
 
 ```sh
-kireku doctor
+uv tool install --force git+https://github.com/kireku-dev/kireku@v0.3.0   # la etiqueta nueva
+uv tool uninstall kireku
 ```
+
+Las versiones publicadas están en [Releases y etiquetas](https://github.com/kireku-dev/kireku/tags).
+
+### Sin uv
+
+Con [pipx](https://pipx.pypa.io/) (en Arch: `sudo pacman -S python-pipx`):
+
+```sh
+pipx install git+https://github.com/kireku-dev/kireku@v0.2.0
+```
+
+Desde un clon local, para desarrollar kireku: `uv tool install --editable .`
+
+### Usarla en un proyecto sin instalarla
+
+Un proyecto puede fijar la versión en un script propio, para que su CI y sus hooks no dependan de
+lo que cada persona tenga instalado. Por ejemplo, `scripts/kireku`:
+
+```sh
+#!/usr/bin/env sh
+set -eu
+KIREKU_VERSION=0.2.0
+SOURCE="git+https://github.com/kireku-dev/kireku@v${KIREKU_VERSION}"
+if command -v kireku >/dev/null 2>&1 && [ "$(kireku --version)" = "kireku ${KIREKU_VERSION}" ]; then
+  exec kireku "$@"
+fi
+if command -v uvx >/dev/null 2>&1; then
+  exec uvx --quiet --from "$SOURCE" kireku "$@"
+fi
+venv="${XDG_CACHE_HOME:-$HOME/.cache}/kireku/${KIREKU_VERSION}"
+[ -x "$venv/bin/kireku" ] || { python3 -m venv "$venv" && "$venv/bin/pip" install --quiet "$SOURCE"; }
+exec "$venv/bin/kireku" "$@"
+```
+
+En GitHub Actions basta con `pipx install git+https://github.com/kireku-dev/kireku@v0.2.0`
+(ver [En GitHub Actions](#en-github-actions)).
 
 ## El archivo `.kireku.json`
 
