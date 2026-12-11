@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="kireku" width="320">
+  </picture>
+</p>
+
 # kireku
 
 `kireku` es la CLI de desarrollo compartida por los proyectos de Kireku. Su primer uso es
@@ -50,14 +57,14 @@ kireku se instala con [uv](https://docs.astral.sh/uv/), que también se encarga 
 Siempre con una etiqueta de versión fija:
 
 ```sh
-uv tool install git+https://github.com/kireku-dev/kireku@v0.2.0
+uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
 uv tool update-shell   # una sola vez: agrega ~/.local/bin al PATH; abre otra terminal después
 ```
 
 ### 3. Comprobar
 
 ```sh
-kireku --version   # kireku 0.2.0
+kireku --version   # kireku 0.3.0
 kireku doctor      # revisa que gcloud esté instalado y con una sesión iniciada
 ```
 
@@ -69,7 +76,7 @@ acceso a Secret Manager en su proyecto de GCP a quien lo administra.
 ### Actualizar y desinstalar
 
 ```sh
-uv tool install --force git+https://github.com/kireku-dev/kireku@v0.3.0   # la etiqueta nueva
+uv tool install --force git+https://github.com/kireku-dev/kireku@v0.4.0   # la etiqueta nueva
 uv tool uninstall kireku
 ```
 
@@ -80,7 +87,7 @@ Las versiones publicadas están en [Releases y etiquetas](https://github.com/kir
 Con [pipx](https://pipx.pypa.io/) (en Arch: `sudo pacman -S python-pipx`):
 
 ```sh
-pipx install git+https://github.com/kireku-dev/kireku@v0.2.0
+pipx install git+https://github.com/kireku-dev/kireku@v0.3.0
 ```
 
 Desde un clon local, para desarrollar kireku: `uv tool install --editable .`
@@ -93,7 +100,7 @@ lo que cada persona tenga instalado. Por ejemplo, `scripts/kireku`:
 ```sh
 #!/usr/bin/env sh
 set -eu
-KIREKU_VERSION=0.2.0
+KIREKU_VERSION=0.3.0
 SOURCE="git+https://github.com/kireku-dev/kireku@v${KIREKU_VERSION}"
 if command -v kireku >/dev/null 2>&1 && [ "$(kireku --version)" = "kireku ${KIREKU_VERSION}" ]; then
   exec kireku "$@"
@@ -106,7 +113,7 @@ venv="${XDG_CACHE_HOME:-$HOME/.cache}/kireku/${KIREKU_VERSION}"
 exec "$venv/bin/kireku" "$@"
 ```
 
-En GitHub Actions basta con `pipx install git+https://github.com/kireku-dev/kireku@v0.2.0`
+En GitHub Actions basta con `pipx install git+https://github.com/kireku-dev/kireku@v0.3.0`
 (ver [En GitHub Actions](#en-github-actions)).
 
 ## El archivo `.kireku.json`
@@ -195,6 +202,8 @@ solo con esos, que deben estar en la lista.
   defecto, solo se pregunta cuando hay una terminal.
 - `GITHUB_OUTPUT`: archivo donde `kireku changes --format github` agrega las salidas del paso.
   GitHub Actions lo define en cada paso.
+- `KIREKU_LOGO`: `1` o `0` fuerza o quita el logo encima de `kireku --help`. Por defecto sale solo
+  cuando lo lee una persona en una terminal con espacio suficiente. `NO_COLOR` lo muestra sin color.
 
 ## Detección de cambios y pruebas afectadas
 
@@ -361,7 +370,7 @@ jobs:
         with:
           fetch-depth: 0 # la base tiene que estar en el clon
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.2.0
+      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
       - id: changes
         run: kireku changes --base ${{ github.event.pull_request.base.sha || github.event.before }} --format github
 
@@ -374,7 +383,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.2.0
+      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
       - if: github.event_name == 'pull_request'
         run: kireku test backend --base ${{ github.event.pull_request.base.sha }}
       - if: github.event_name != 'pull_request'

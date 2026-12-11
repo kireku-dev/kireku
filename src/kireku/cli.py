@@ -10,6 +10,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
 
+from kireku import logo
 from kireku.changes import ChangesService
 from kireku.config import CONFIG_NAME, find_root, load_changes, load_suites
 from kireku.doctor import DoctorService
@@ -70,6 +71,8 @@ def run(
 ) -> int:
     """runner captures what it runs (git, gcloud); shell shares the terminal (test runs)."""
     parser, env_parser = _parsers()
+    if list(argv[:1]) in (["-h"], ["--help"]) and logo.wants_logo(out, environ, _columns(environ)):
+        out.write(logo.render(environ))
     with redirect_stdout(out), redirect_stderr(err):
         try:
             args = parser.parse_args(argv)
@@ -199,6 +202,14 @@ def _ci_config(config: str | None, cwd: Path) -> tuple[Path, Path]:
         return cwd.resolve(), cwd / config
     root = find_root(cwd)
     return root, root / CONFIG_NAME
+
+
+def _columns(environ: Mapping[str, str]) -> int:
+    """Terminal width: $COLUMNS when set (tests, CI), else what the terminal reports."""
+    try:
+        return int(environ["COLUMNS"])
+    except (KeyError, ValueError):
+        return shutil.get_terminal_size().columns
 
 
 def _find_gcloud(environ: Mapping[str, str]) -> str:
