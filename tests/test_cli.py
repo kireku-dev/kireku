@@ -57,7 +57,7 @@ def test_help_lists_the_commands(tmp_path: Path) -> None:
 
 
 def test_version(tmp_path: Path) -> None:
-    assert call(["--version"], tmp_path) == (0, "kireku 0.3.0\n", "")
+    assert call(["--version"], tmp_path) == (0, "kireku 0.2.1\n", "")
 
 
 def test_no_command_prints_the_usage_and_exits_2(tmp_path: Path) -> None:

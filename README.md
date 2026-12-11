@@ -57,14 +57,14 @@ kireku se instala con [uv](https://docs.astral.sh/uv/), que también se encarga 
 Siempre con una etiqueta de versión fija:
 
 ```sh
-uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
+uv tool install git+https://github.com/kireku-dev/kireku@v0.2.1
 uv tool update-shell   # una sola vez: agrega ~/.local/bin al PATH; abre otra terminal después
 ```
 
 ### 3. Comprobar
 
 ```sh
-kireku --version   # kireku 0.3.0
+kireku --version   # kireku 0.2.1
 kireku doctor      # revisa que gcloud esté instalado y con una sesión iniciada
 ```
 
@@ -76,7 +76,7 @@ acceso a Secret Manager en su proyecto de GCP a quien lo administra.
 ### Actualizar y desinstalar
 
 ```sh
-uv tool install --force git+https://github.com/kireku-dev/kireku@v0.4.0   # la etiqueta nueva
+uv tool install --force git+https://github.com/kireku-dev/kireku@v0.3.0   # la etiqueta nueva
 uv tool uninstall kireku
 ```
 
@@ -87,7 +87,7 @@ Las versiones publicadas están en [Releases y etiquetas](https://github.com/kir
 Con [pipx](https://pipx.pypa.io/) (en Arch: `sudo pacman -S python-pipx`):
 
 ```sh
-pipx install git+https://github.com/kireku-dev/kireku@v0.3.0
+pipx install git+https://github.com/kireku-dev/kireku@v0.2.1
 ```
 
 Desde un clon local, para desarrollar kireku: `uv tool install --editable .`
@@ -100,7 +100,7 @@ lo que cada persona tenga instalado. Por ejemplo, `scripts/kireku`:
 ```sh
 #!/usr/bin/env sh
 set -eu
-KIREKU_VERSION=0.3.0
+KIREKU_VERSION=0.2.1
 SOURCE="git+https://github.com/kireku-dev/kireku@v${KIREKU_VERSION}"
 if command -v kireku >/dev/null 2>&1 && [ "$(kireku --version)" = "kireku ${KIREKU_VERSION}" ]; then
   exec kireku "$@"
@@ -113,7 +113,7 @@ venv="${XDG_CACHE_HOME:-$HOME/.cache}/kireku/${KIREKU_VERSION}"
 exec "$venv/bin/kireku" "$@"
 ```
 
-En GitHub Actions basta con `pipx install git+https://github.com/kireku-dev/kireku@v0.3.0`
+En GitHub Actions basta con `pipx install git+https://github.com/kireku-dev/kireku@v0.2.1`
 (ver [En GitHub Actions](#en-github-actions)).
 
 ## El archivo `.kireku.json`
@@ -370,7 +370,7 @@ jobs:
         with:
           fetch-depth: 0 # la base tiene que estar en el clon
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
+      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.2.1
       - id: changes
         run: kireku changes --base ${{ github.event.pull_request.base.sha || github.event.before }} --format github
 
@@ -383,7 +383,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.3.0
+      - run: uv tool install git+https://github.com/kireku-dev/kireku@v0.2.1
       - if: github.event_name == 'pull_request'
         run: kireku test backend --base ${{ github.event.pull_request.base.sha }}
       - if: github.event_name != 'pull_request'
